@@ -361,10 +361,9 @@ def custom_explode(data, colname):
     new_data = pd.concat([unexplode, explode]).reset_index(drop=True)
     return new_data
 
-def xgb_by_cell(df_train, num_states=3, sampling_type='over', **kwargs):
+def xgb_by_cell(df_train, num_states=3, sampling_type='over', spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr'], **kwargs):
     total_cell = df_train['cell'].unique()
     models = []
-    spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr']
     grouped = df_train.groupby(df_train.cell)
     for cells in tqdm(total_cell):
         train_spec = grouped.get_group(cells)
@@ -403,10 +402,9 @@ def xgb_by_cell(df_train, num_states=3, sampling_type='over', **kwargs):
     return models
 
 # fit logistic regression for each cell, return a list of models
-def logistic_by_cell(df_train, num_states=3, penalty_type = 'l2', sampling_type='over'):
+def logistic_by_cell(df_train, num_states=3, penalty_type = 'l2', sampling_type='over', spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr']):
     total_cell = df_train['cell'].unique()
     models = []
-    spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr']
     grouped = df_train.groupby(df_train.cell)
     for cells in tqdm(total_cell):
         train = grouped.get_group(cells)
@@ -445,12 +443,11 @@ def logistic_by_cell(df_train, num_states=3, penalty_type = 'l2', sampling_type=
                 print("Sad,", e)
     return models
 
-def logistic_by_grouping(df_train, num_states=3, penalty_type = 'l2', sampling_type='over', **grouping_vars):
+def logistic_by_grouping(df_train, num_states=3, penalty_type = 'l2', sampling_type='over', spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr'], **grouping_vars):
     cond_arr = get_extended_condensed_data(df_train)
     groupings, group_labels, _, _, _, _ = get_cell_groupings(cond_arr, **grouping_vars)
     total_cell = df_train['cell'].unique()
     models = []
-    spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr']
     name_ind = -1
     for group in tqdm(groupings):
         name_ind+=1
@@ -512,9 +509,12 @@ def mlp_by_cell(df_train, num_states=3, sampling_type='smote', **kwargs):
                 print("sad, this failed")
     return models
 
-def mlp_by_animal(df_train, num_states=3, sampling_type='smote', **kwargs):
+def mlp_by_animal(df_train, num_states=3, sampling_type='over', **kwargs):
+    return mlp_by_grouping(df_train, num_states=num_states, grouping_vars={'by_animal':True}, **kwargs)
+
+def mlp_by_grouping(df_train, num_states=3, sampling_type='over', grouping_vars= {}, **kwargs):
     cond_arr = get_extended_condensed_data(df_train)
-    groupings, group_labels, _, _, _, _ = get_cell_groupings(cond_arr, by_animal=True)
+    groupings, group_labels, _, _, _, _ = get_cell_groupings(cond_arr, **grouping_vars)
     models = []
     name_ind = -1
     for group in tqdm(groupings):
@@ -645,9 +645,9 @@ def combined_cm_nrem(nrem_other_models, wake_rem_models, df_test):
             print(f"Model failed: {e}")
     return cm
 
-def get_cm(models, df_test, get_spiking=False, use_spike_matrix=True, grouping_vars={}, include_timing=True):
+def get_cm(models, df_test, get_spiking=False, use_spike_matrix=True, grouping_vars={}, include_timing=True,
+          spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr']):
     cm = {}
-    spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr']
     grouped = df_test.groupby(df_test.cell)
     co = get_extended_condensed_data(df_test)
     alternate_groupings, group_labels,_,_,_,_ = get_cell_groupings(co, **grouping_vars)
@@ -683,9 +683,8 @@ def get_cm(models, df_test, get_spiking=False, use_spike_matrix=True, grouping_v
             print(f"Model failed: {e}")
     return cm
 
-def get_individual_cm(item, df_test, get_spiking=False, use_spike_matrix=True):
+def get_individual_cm(item, df_test, get_spiking=False, use_spike_matrix=True, spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr']):
     cm = {}
-    spike_matrix = ['ifr', 'mean_isis', 'median_isis', 'max_isis', 'min_isis', 'sd', 'cv', 'cv2', 'lv', 'lvr']
     try:
         model = item['model']
         cell = item['cell']
@@ -1197,11 +1196,11 @@ def train_multi_models(train_data, methods=['LogReg'], sampling_types=['over'], 
                     models[f'{method}_{typ}'] = mapping[method](train_data, sampling_type='over', num_states=num_states, **kwargs)
     return models
 
-def get_cms_multi(test_data, models, get_spiking=False, grouping_vars={}, include_timing=True):
+def get_cms_multi(test_data, models, get_spiking=False, grouping_vars={}, include_timing=True, **kwargs):
     output_cms = {}
     for lab, model_set in models.items():
         output_cms[lab] = get_cm(model_set, test_data, get_spiking=get_spiking,grouping_vars=grouping_vars,
-                                include_timing=include_timing)
+                                include_timing=include_timing, **kwargs)
     return output_cms
 
 def load_all_isi_cms():
@@ -1667,3 +1666,32 @@ def get_all_animal_accuracy(models, cms, graphic_train,
         combined = pd.concat([animal_df, combined])
         anim_cms[animal] = metrics.confusion_matrix(animal_df.real, animal_df.pred_b, normalize="true")
     return combined, anim_cms
+
+def convert_raw_data_to_mlp_distribution(train, test):
+    start_val,stop_val,bin_size = 0.0015,3,0.01 #in seconds
+    isi_bins = np.arange(start_val,stop_val,bin_size)
+    N_BINS = 100
+    BIN_EDGES = np.logspace(np.log10(0.001), np.log10(60), N_BINS + 1)
+    
+    def obtain_distribution(unit_isi, log_spaced=True):
+        if not log_spaced:
+            unit_isi_distrib, _ = np.histogram(unit_isi, isi_bins, density=False)
+        else: unit_isi_distrib, _ = np.histogram(unit_isi, BIN_EDGES)
+
+        if unit_isi_distrib.sum()!=0: #min max normalization
+            unit_isi_distrib = (unit_isi_distrib-np.min(unit_isi_distrib))/(np.max(unit_isi_distrib)-np.min(unit_isi_distrib))
+
+        return unit_isi_distrib
+
+    tqdm.pandas()
+    train['isi_distrib'] = train[f'isi'].progress_apply(obtain_distribution)
+    test['isi_distrib'] = test[f'isi'].progress_apply(obtain_distribution)
+    #Remove any nans (though there shouldn't be any)
+    arrs = [train, test]
+    for i in range(len(arrs)):
+        arrs[i]['nan_m'] = arrs[i].isi_distrib.progress_apply(lambda x: np.any(np.isnan(x)))
+        arrs[i] = arrs[i][~arrs[i].nan_m]
+        arrs[i] = arrs[i].drop(columns='nan_m')
+        arrs[i] = arrs[i].reset_index(drop=True)
+    train, test = arrs
+    return train, test

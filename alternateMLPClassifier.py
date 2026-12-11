@@ -7,6 +7,7 @@ import warnings
 from abc import ABC, abstractmethod
 from itertools import chain, pairwise
 from numbers import Integral, Real
+from tqdm import tqdm
 
 import numpy as np
 import scipy.optimize
@@ -76,13 +77,18 @@ class AlternateMLPClassifier(MLPClassifier):
         beta_2=0.999,
         epsilon=1e-8,
         n_iter_no_change=10,
-        max_fun=15000,):
+        max_fun=15000,
+        include_tqdm=False):
         super().__init__(hidden_layer_sizes, activation, solver=solver, alpha=alpha, batch_size=batch_size,
                         learning_rate=learning_rate, learning_rate_init = learning_rate_init,power_t=power_t, max_iter=max_iter,
                         shuffle=shuffle, random_state=random_state, tol=tol, verbose=verbose, warm_start=warm_start, momentum=momentum,
                         nesterovs_momentum=nesterovs_momentum, early_stopping=early_stopping, validation_fraction=validation_fraction,
                         beta_1=beta_1, beta_2=beta_2, epsilon=epsilon, n_iter_no_change=n_iter_no_change, max_fun=max_fun)
         self.interrupted=False
+        self.include_tqdm = False
+        if(include_tqdm):
+            self.include_tqdm = True
+            self.tq = tqdm()
         
     def _fit_stochastic(
         self,
@@ -178,6 +184,8 @@ class AlternateMLPClassifier(MLPClassifier):
         try:
             self.n_iter_ = 0
             for it in range(self.max_iter):
+                if(self.include_tqdm):
+                    self.tq.update()
                 if self.shuffle:
                     # Only shuffle the sample indices instead of X and y to
                     # reduce the memory footprint. These indices will be used
